@@ -45,7 +45,7 @@ override fun onSurfacePackageReady(payload: Bundle) {
 
 override fun onGuestWindowReleased() {
     hostSurface.post {
-        hostSurface.setChildSurfacePackage(null)
+        GuestSurfacePackageCompat.clear(hostSurface)
     }
 }
 
