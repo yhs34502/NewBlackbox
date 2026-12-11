@@ -44,7 +44,7 @@ jobs:
             :app:assembleDebug \
             :Bcore:assembleDebug \
             :black-reflection:assemble \
-            :compiler:assemble \\
+            :compiler:assemble \
             :guest-probe:assembleDebug
 
       - name: Upload debug APK
