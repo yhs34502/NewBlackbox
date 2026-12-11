@@ -154,7 +154,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
 
     override fun onDestroy() {
         try {
-            hostSurface.setChildSurfacePackage(null)
+            GuestSurfacePackageCompat.clear(hostSurface)
         } catch (_: Throwable) {
         }
         surfaceListener = null
