@@ -41,6 +41,40 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
             "top.niunaijun.blackbox.extra.GUEST_SURFACE_LISTENER";
 
     private static final String TAG = "GuestActivityWindow";
+    private static volatile Bundle sHostSessionExtras;
+
+    /** Remember the host session so subsequent guest Activities inherit it. */
+    public static void rememberHostSession(Intent intent) {
+        if (intent == null || intent.getExtras() == null) return;
+        Bundle extras = intent.getExtras();
+        if (!extras.containsKey(EXTRA_HOST_TOKEN)
+                || !extras.containsKey(EXTRA_SURFACE_LISTENER)) return;
+        Bundle copy = new Bundle();
+        copy.putBinder(EXTRA_HOST_TOKEN, extras.getBinder(EXTRA_HOST_TOKEN));
+        copy.putBinder(EXTRA_SURFACE_LISTENER, extras.getBinder(EXTRA_SURFACE_LISTENER));
+        copy.putInt(EXTRA_HOST_DISPLAY_ID,
+                extras.getInt(EXTRA_HOST_DISPLAY_ID, Display.DEFAULT_DISPLAY));
+        copy.putInt(EXTRA_HOST_WIDTH, extras.getInt(EXTRA_HOST_WIDTH, 0));
+        copy.putInt(EXTRA_HOST_HEIGHT, extras.getInt(EXTRA_HOST_HEIGHT, 0));
+        sHostSessionExtras = copy;
+    }
+
+    /** Carry the same MereviewSpace host session into the next guest Activity. */
+    public static void propagateHostSession(Intent target) {
+        if (target == null) return;
+        Bundle session = sHostSessionExtras;
+        if (session == null || target.hasExtra(EXTRA_HOST_TOKEN)) return;
+        target.putExtra(EXTRA_HOST_TOKEN, session.getBinder(EXTRA_HOST_TOKEN));
+        target.putExtra(EXTRA_SURFACE_LISTENER, session.getBinder(EXTRA_SURFACE_LISTENER));
+        target.putExtra(EXTRA_HOST_DISPLAY_ID,
+                session.getInt(EXTRA_HOST_DISPLAY_ID, Display.DEFAULT_DISPLAY));
+        target.putExtra(EXTRA_HOST_WIDTH, session.getInt(EXTRA_HOST_WIDTH, 0));
+        target.putExtra(EXTRA_HOST_HEIGHT, session.getInt(EXTRA_HOST_HEIGHT, 0));
+    }
+
+    public static void clearHostSession() {
+        sHostSessionExtras = null;
+    }
     private final Activity activity;
     private final SurfaceControlViewHost viewHost;
     private final IGuestSurfacePackageListener listener;
@@ -93,6 +127,7 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
             throw new IllegalStateException("Guest host token or SurfacePackage callback is null");
         }
 
+        rememberHostSession(intent);
         IGuestSurfacePackageListener listener =
                 IGuestSurfacePackageListener.Stub.asInterface(listenerBinder);
         if (listener == null) {
@@ -175,6 +210,7 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
         final GuestActivityWindowBridge[] bridgeHolder = holder;
         IBinder.DeathRecipient deathRecipient = () -> {
             GuestActivityWindowBridge bridge = bridgeHolder[0];
+            clearHostSession();
             if (bridge != null) {
                 activity.runOnUiThread(bridge::close);
             } else {
