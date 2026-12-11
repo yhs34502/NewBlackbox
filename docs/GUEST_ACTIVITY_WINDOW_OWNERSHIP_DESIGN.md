@@ -28,9 +28,20 @@ The guest Activity's DecorView is created and attached through its Activity Wind
 
 This path may be investigated only as a controlled experiment after the host window and detach semantics are proven. It must not be used as a production assumption.
 
-### B. Intercept guest Window creation before its first addView
+### B. Replace the Activity WindowManager before its first decor addView
 
-This is the primary research direction.
+This is now the primary experimental implementation.
+
+BlackBox's existing `AppInstrumentation.callActivityOnCreate()` is invoked after
+`Activity.attach()`, but before the guest app's `Activity.onCreate()`. At this
+point the Activity and PhoneWindow exist, while the decor root has not normally
+been added to WindowManager yet. The prototype uses this timing to replace both
+the Activity and Window `mWindowManager` references with a WindowManager proxy.
+The proxy routes the Activity's real DecorView to `SurfaceControlViewHost.setView()`
+and returns the resulting SurfacePackage to the MereviewSpace host through AIDL.
+
+This is materially different from reparenting an already-attached DecorView:
+the DecorView is intercepted at its first WindowManager addView call.
 
 Required sequence:
 
@@ -41,7 +52,12 @@ Required sequence:
 5. Preserve Activity Window callbacks, insets, focus, input channel, IME, configuration, and lifecycle.
 6. Intercept secondary windows (Dialog, PopupWindow, menus) and route them into the same guest session or explicitly reject them without leaking onto the phone display.
 
-The interception point must be proven on the exact Android 14 framework path. Instrumentation callbacks alone occur too late to guarantee interception before Activity.attach creates/configures its Window. Do not assume replacing a field after onCreate is sufficient.
+The interception point must be proven on the exact Android 14 framework path.
+The current prototype changes the WindowManager references in
+`callActivityOnCreate()`, before the guest's own `onCreate()` and before the
+Activity is made visible. It must be verified that no earlier framework path
+adds the decor root, and that both Activity and PhoneWindow use the replacement
+manager when `makeVisible()` runs.
 
 ### C. TaskFragment / ActivityView
 
@@ -53,16 +69,14 @@ The device may expose TaskFragment APIs, but class/method presence is not proof 
 
 Rejected. It would leave Android's top-level Activity/window manager in control and would not meet the MereviewSpace ownership requirement.
 
-## Required implementation objects (not yet implemented)
+## Prototype implementation now present on this branch
 
-- `GuestWindowSession`: owns one host token, SurfaceControlViewHost, SurfacePackage, bounds, focus and release state.
-- `GuestWindowSessionRegistry`: maps guest task/activity tokens to sessions; rejects stale or cross-task handles.
-- `GuestWindowManagerBridge`: intercepts the guest Activity's first decor add/remove/update before a normal top-level add occurs.
-- `GuestActivityLifecycleBridge`: synchronizes resume/pause/destroy, configuration changes, and surface loss.
-- `GuestInputBridge`: routes touch, key, Back, focus and IME events; no fake keyboard overlay.
-- `GuestSecondaryWindowPolicy`: handles dialogs/popups/menus without leaking a window to the phone display.
+- `IGuestSurfacePackageListener.aidl`: returns the SurfacePackage to the host app and reports release/error events.
+- `GuestActivityWindowBridge`: reads host token/display/bounds/callback extras, creates a host-token SurfaceControlViewHost, replaces Activity and PhoneWindow WindowManager references, routes the real DecorView's first addView to setView, handles relayout/removal, and restores original manager references.
+- `AppInstrumentation`: installs the bridge before the guest app's own onCreate and closes it during Activity destruction.
+- `HCallbackProxy`: propagates the host-session Binder extras to later guest Activity launches in the same guest process.
 
-These names describe required responsibilities only; do not add empty interfaces or placeholder implementations and call them complete.
+The prototype deliberately rejects secondary windows submitted through the routed Activity WindowManager. Dialog/PopupWindow handling, host-side AIDL integration, lifecycle transitions between multiple Activities, focus/IME, Back, and configuration changes remain unproven. This is not yet a complete runtime.
 
 ## Proof gates
 
