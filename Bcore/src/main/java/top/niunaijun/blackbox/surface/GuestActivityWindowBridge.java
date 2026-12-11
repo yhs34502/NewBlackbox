@@ -64,12 +64,14 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
         if (target == null) return;
         Bundle session = sHostSessionExtras;
         if (session == null || target.hasExtra(EXTRA_HOST_TOKEN)) return;
-        target.putExtra(EXTRA_HOST_TOKEN, session.getBinder(EXTRA_HOST_TOKEN));
-        target.putExtra(EXTRA_SURFACE_LISTENER, session.getBinder(EXTRA_SURFACE_LISTENER));
-        target.putExtra(EXTRA_HOST_DISPLAY_ID,
+        Bundle propagated = new Bundle();
+        propagated.putBinder(EXTRA_HOST_TOKEN, session.getBinder(EXTRA_HOST_TOKEN));
+        propagated.putBinder(EXTRA_SURFACE_LISTENER, session.getBinder(EXTRA_SURFACE_LISTENER));
+        propagated.putInt(EXTRA_HOST_DISPLAY_ID,
                 session.getInt(EXTRA_HOST_DISPLAY_ID, Display.DEFAULT_DISPLAY));
-        target.putExtra(EXTRA_HOST_WIDTH, session.getInt(EXTRA_HOST_WIDTH, 0));
-        target.putExtra(EXTRA_HOST_HEIGHT, session.getInt(EXTRA_HOST_HEIGHT, 0));
+        propagated.putInt(EXTRA_HOST_WIDTH, session.getInt(EXTRA_HOST_WIDTH, 0));
+        propagated.putInt(EXTRA_HOST_HEIGHT, session.getInt(EXTRA_HOST_HEIGHT, 0));
+        target.putExtras(propagated);
     }
 
     public static void clearHostSession() {
