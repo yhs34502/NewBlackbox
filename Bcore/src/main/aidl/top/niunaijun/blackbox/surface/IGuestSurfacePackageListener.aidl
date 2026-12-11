@@ -1,13 +1,14 @@
 package top.niunaijun.blackbox.surface;
 
-import android.view.SurfaceControlViewHost;
+import android.os.Bundle;
 
 /**
  * Host-process callback for a guest Activity's windowless SurfacePackage.
- * The host must attach the received package to its MereviewSpace SurfaceView.
+ * Bundle carries the framework SurfacePackage as a Parcelable so AIDL does
+ * not need a generated binding for the nested framework class.
  */
 oneway interface IGuestSurfacePackageListener {
-    void onSurfacePackageReady(in SurfaceControlViewHost.SurfacePackage surfacePackage);
+    void onSurfacePackageReady(in Bundle payload);
     void onGuestWindowReleased();
     void onGuestWindowError(String message);
 }
