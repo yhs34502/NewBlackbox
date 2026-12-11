@@ -172,7 +172,9 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
                         viewHost.setView(view, w, h);
                         holder[0].decorView = view;
                         try {
-                            listener.onSurfacePackageReady(viewHost.getSurfacePackage());
+                            Bundle payload = new Bundle();
+                            payload.putParcelable("surface_package", viewHost.getSurfacePackage());
+                            listener.onSurfacePackageReady(payload);
                             Log.i(TAG, "Guest DecorView attached to SurfaceControlViewHost");
                         } catch (Throwable callbackError) {
                             Log.e(TAG, "Unable to deliver guest SurfacePackage", callbackError);
