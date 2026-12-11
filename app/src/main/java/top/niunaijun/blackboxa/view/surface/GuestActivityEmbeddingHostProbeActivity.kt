@@ -79,7 +79,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
 
             override fun onGuestWindowReleased() {
                 hostSurface.post {
-                    hostSurface.setChildSurfacePackage(null)
+                    GuestSurfacePackageCompat.clear(hostSurface)
                     status.text = "Guest window released. Host SurfaceView remains active."
                 }
             }
