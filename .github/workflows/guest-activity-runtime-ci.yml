@@ -1,0 +1,60 @@
+name: Guest Activity Runtime Branch CI
+
+on:
+  push:
+    branches:
+      - feature/mereview-guest-activity-window-runtime
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.13846066"
+
+      - name: Build debug APK and runtime libraries
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleDebug \
+            :Bcore:assembleDebug \
+            :black-reflection:assemble \
+            :compiler:assemble
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-runtime-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Bcore AAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-runtime-bcore-debug-aar
+          path: Bcore/build/outputs/aar/*debug.aar
+          if-no-files-found: error
+          retention-days: 7
