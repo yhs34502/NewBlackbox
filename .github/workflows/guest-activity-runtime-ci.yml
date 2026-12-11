@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feature/mereview-guest-activity-window-runtime
+  pull_request:
+    branches:
+      - experiment/guest-surface-runtime-poc
   workflow_dispatch:
 
 permissions:
