@@ -44,7 +44,8 @@ jobs:
             :app:assembleDebug \
             :Bcore:assembleDebug \
             :black-reflection:assemble \
-            :compiler:assemble
+            :compiler:assemble \\
+            :guest-probe:assembleDebug
 
       - name: Upload debug APK
         if: success()
@@ -61,5 +62,14 @@ jobs:
         with:
           name: guest-runtime-bcore-debug-aar
           path: Bcore/build/outputs/aar/*debug.aar
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Guest Activity probe APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-activity-probe-apk
+          path: guest-probe/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
