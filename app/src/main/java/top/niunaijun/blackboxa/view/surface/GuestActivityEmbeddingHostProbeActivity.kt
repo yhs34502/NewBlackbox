@@ -145,7 +145,13 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
         guestIntent.putExtras(hostExtras)
         status.text = "Launching cloned Guest Activity through BlackBox ActivityManager..."
         try {
-            BlackBoxCore.get().startActivity(guestIntent, 0)
+            // Bypass BlackBoxCore.startActivity(): when enableLauncherActivity is true,
+            // that method opens LauncherActivity instead of dispatching this explicit
+            // component. The host probe already selected the cloned component, so send
+            // it straight to the virtual ActivityManager for user 0.
+            Log.i(TAG, "Dispatching explicit guest component: ${guestIntent.component}")
+            BlackBoxCore.getBActivityManager().startActivity(guestIntent, 0)
+            Log.i(TAG, "Guest Activity start request submitted to virtual ActivityManager")
         } catch (error: Throwable) {
             status.text = "FAIL: " + error.javaClass.simpleName + ": " + error.message
             Log.e(TAG, "Unable to launch Guest Activity Probe", error)
