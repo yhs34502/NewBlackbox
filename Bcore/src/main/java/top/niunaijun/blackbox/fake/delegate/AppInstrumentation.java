@@ -10,6 +10,9 @@ import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.util.Log;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import java.lang.reflect.Field;
 
 import black.android.app.BRActivity;
@@ -24,12 +27,15 @@ import top.niunaijun.blackbox.utils.HackAppUtils;
 import top.niunaijun.blackbox.utils.compat.ActivityCompat;
 import top.niunaijun.blackbox.utils.compat.ActivityManagerCompat;
 import top.niunaijun.blackbox.utils.compat.ContextCompat;
+import top.niunaijun.blackbox.surface.GuestActivityWindowBridge;
 
 public final class AppInstrumentation extends BaseInstrumentationDelegate implements IInjectHook {
 
     private static final String TAG = AppInstrumentation.class.getSimpleName();
 
     private static AppInstrumentation sAppInstrumentation;
+    private static final Map<Activity, GuestActivityWindowBridge> GUEST_WINDOW_BRIDGES =
+            new WeakHashMap<>();
 
     public static AppInstrumentation get() {
         if (sAppInstrumentation == null) {
@@ -113,6 +119,19 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             activity.getTheme().applyStyle(info.theme, true);
         }
         ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
+        try {
+            GuestActivityWindowBridge bridge =
+                    GuestActivityWindowBridge.installIfRequested(activity);
+            if (bridge != null) {
+                synchronized (GUEST_WINDOW_BRIDGES) {
+                    GUEST_WINDOW_BRIDGES.put(activity, bridge);
+                }
+                Log.i(TAG, "Guest Activity window bridge installed before guest onCreate");
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "Guest Activity window bridge installation failed", t);
+            throw new IllegalStateException("Unable to contain guest Activity window", t);
+        }
     }
 
     @Override
@@ -138,6 +157,21 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
     public void callApplicationOnCreate(Application app) {
         checkHCallback();
         super.callApplicationOnCreate(app);
+    }
+
+    @Override
+    public void callActivityOnDestroy(Activity activity) {
+        try {
+            super.callActivityOnDestroy(activity);
+        } finally {
+            GuestActivityWindowBridge bridge;
+            synchronized (GUEST_WINDOW_BRIDGES) {
+                bridge = GUEST_WINDOW_BRIDGES.remove(activity);
+            }
+            if (bridge != null) {
+                bridge.close();
+            }
+        }
     }
 
     public Activity newActivity(ClassLoader cl, String className, Intent intent) throws InstantiationException, IllegalAccessException, ClassNotFoundException {

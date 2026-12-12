@@ -34,6 +34,7 @@ import top.niunaijun.blackbox.fake.hook.IInjectHook;
 import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.proxy.record.ProxyActivityRecord;
 import top.niunaijun.blackbox.utils.Slog;
+import top.niunaijun.blackbox.surface.GuestActivityWindowBridge;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 
@@ -143,6 +144,7 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
             return false;
 
         ProxyActivityRecord stubRecord = ProxyActivityRecord.create(intent);
+        GuestActivityWindowBridge.propagateHostSession(stubRecord.mTarget);
         ActivityInfo activityInfo = stubRecord.mActivityInfo;
         if (activityInfo != null) {
             if (BActivityThread.getAppConfig() == null) {

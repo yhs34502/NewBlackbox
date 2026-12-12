@@ -15,7 +15,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import java.lang.reflect.InvocationTargetException
 
 /**
  * Safe SurfaceControlViewHost probe.
@@ -216,18 +215,10 @@ class WindowlessHostProbeActivity : Activity(), SurfaceHolder.Callback {
                 ).apply { topMargin = dp(16) }
             )
 
-            val setView = SurfaceControlViewHost::class.java.getDeclaredMethod(
-                "setView",
-                View::class.java,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType
-            )
-            setView.isAccessible = true
-            try {
-                setView.invoke(createdHost, content, hostSurface.width, hostSurface.height)
-            } catch (e: InvocationTargetException) {
-                throw (e.cause ?: e)
-            }
+            // setView(View, int, int) is public from API 30; call it directly.
+            // This avoids hidden-API reflection and makes probe failures attributable
+            // to SurfaceControlViewHost itself rather than reflection access policy.
+            createdHost.setView(content, hostSurface.width, hostSurface.height)
             append("PASS: SurfaceControlViewHost.setView() completed")
 
             val pkg = createdHost.surfacePackage
