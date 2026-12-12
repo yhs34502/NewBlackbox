@@ -40,8 +40,8 @@ class GuestActivityProbe : Activity() {
         val input = EditText(this).apply {
             hint = "Tap here to test IME"
             setSingleLine(true)
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xFFB0BEC5.toInt())
+            setTextColor(Color.BLACK)
+            setHintTextColor(0xFF607D8B.toInt())
         }
         val touch = Button(this).apply {
             text = "Guest touch test"
