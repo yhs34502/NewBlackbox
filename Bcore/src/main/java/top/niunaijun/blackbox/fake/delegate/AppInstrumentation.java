@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PersistableBundle;
 import android.util.Log;
 
@@ -170,7 +172,15 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
                 bridge = GUEST_WINDOW_BRIDGES.remove(activity);
             }
             if (bridge != null) {
-                bridge.close();
+                // ActivityThread removes the Activity DecorView after this
+                // instrumentation callback returns. Keep the routed manager
+                // installed until that framework cleanup reaches
+                // removeViewImmediate(); otherwise the original WindowManager
+                // tries to remove a DecorView that was hosted by SCVH instead.
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    Log.i(TAG, "Closing guest window bridge after ActivityThread window teardown");
+                    bridge.close();
+                });
             }
         }
     }
