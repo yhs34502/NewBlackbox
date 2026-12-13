@@ -2,6 +2,8 @@ package top.niunaijun.blackbox.surface;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.hardware.display.DisplayManager;
 import android.os.Binder;
 import android.os.Bundle;
@@ -150,8 +152,15 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
             throw new IllegalStateException("Guest host bounds must be positive");
         }
 
+        // SurfaceControlViewHost.addWindowToken() casts the WINDOW_SERVICE from
+        // its ViewRoot context to the framework WindowManagerImpl class. BlackBox
+        // replaces the guest Activity's service with a dynamic proxy, so passing
+        // the Activity directly causes ClassCastException on Android 14.
+        // A dedicated WindowContext owns a framework WindowManagerImpl while
+        // preserving the guest package/resources for the embedded View hierarchy.
+        Context surfaceHostContext = createSurfaceHostContext(activity);
         SurfaceControlViewHost viewHost =
-                new SurfaceControlViewHost(activity, display, hostToken);
+                new SurfaceControlViewHost(surfaceHostContext, display, hostToken);
         WindowManager originalActivityWm = activity.getWindowManager();
         WindowManager originalWindowWm = activity.getWindow().getWindowManager();
         final GuestActivityWindowBridge[] holder = new GuestActivityWindowBridge[1];
@@ -238,6 +247,28 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
             viewHost.release();
             throw new IllegalStateException("Unable to install guest Activity window bridge", t);
         }
+    }
+
+    private static Context createSurfaceHostContext(Activity activity) {
+        Context windowContext = activity.createWindowContext(
+                WindowManager.LayoutParams.TYPE_APPLICATION, null);
+        Object windowManager = windowContext.getSystemService(Context.WINDOW_SERVICE);
+        if (windowManager == null
+                || !"android.view.WindowManagerImpl".equals(windowManager.getClass().getName())) {
+            String actual = windowManager == null ? "null" : windowManager.getClass().getName();
+            throw new IllegalStateException(
+                    "SurfaceControlViewHost requires framework WindowManagerImpl; got " + actual);
+        }
+        Log.i(TAG, "Surface host WindowContext uses framework WindowManagerImpl");
+        return new ContextWrapper(windowContext) {
+            @Override
+            public Object getSystemService(String name) {
+                if (Context.WINDOW_SERVICE.equals(name)) {
+                    return windowManager;
+                }
+                return super.getSystemService(name);
+            }
+        };
     }
 
     @Override
