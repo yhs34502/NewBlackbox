@@ -38,10 +38,10 @@ class GuestActivityProbe : Activity() {
             gravity = Gravity.CENTER
         }
         val input = EditText(this).apply {
-            hint = "Tap here to test IME"
+            isFocusableInTouchMode = true\n            hint = "Tap here to test IME"
             setSingleLine(true)
             setTextColor(Color.BLACK)
-            setHintTextColor(0xFF607D8B.toInt())
+            setHintTextColor(0xFF607D8B.toInt())\n            setOnFocusChangeListener { _, hasFocus -> Log.i(TAG, "Guest EditText focus changed: $hasFocus") }
         }
         val touch = Button(this).apply {
             text = "Guest touch test"
@@ -53,14 +53,14 @@ class GuestActivityProbe : Activity() {
         }
         val back = Button(this).apply {
             text = "Finish Guest Activity"
-            setOnClickListener { finish() }
+            setOnClickListener { Log.w(TAG, "Guest Finish button tapped; calling finish()"); finish() }
         }
         root.addView(title, matchWrap())
         root.addView(status, matchWrap())
         root.addView(input, matchWrap())
         root.addView(touch, matchWrap())
         root.addView(back, matchWrap())
-        setContentView(root)
+        setContentView(root)\n        input.requestFocus()
 
         Log.i(TAG, "Guest Activity onCreate: " + javaClass.name)
     }
@@ -76,7 +76,7 @@ class GuestActivityProbe : Activity() {
     }
 
     override fun onDestroy() {
-        Log.i(TAG, "Guest Activity onDestroy")
+        Log.e(TAG, "Guest Activity onDestroy; isFinishing=$isFinishing changingConfig=$isChangingConfigurations")
         super.onDestroy()
     }
 
