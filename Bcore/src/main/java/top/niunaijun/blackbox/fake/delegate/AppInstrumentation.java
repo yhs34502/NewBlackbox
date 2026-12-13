@@ -130,6 +130,7 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             }
         } catch (Throwable t) {
             Log.e(TAG, "Guest Activity window bridge installation failed", t);
+            GuestActivityWindowBridge.notifyHostError(activity.getIntent(), t);
             throw new IllegalStateException("Unable to contain guest Activity window", t);
         }
     }
