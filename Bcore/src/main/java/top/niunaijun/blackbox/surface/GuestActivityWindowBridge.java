@@ -105,6 +105,7 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
     private final WindowManager routedWindowManager;
     private View decorView;
     private boolean closed;
+    private boolean resourcesReleased;
 
     private GuestActivityWindowBridge(
             Activity activity,
@@ -235,7 +236,12 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
                     if (("removeView".equals(name) || "removeViewImmediate".equals(name))
                             && args != null && args.length >= 1
                             && args[0] == holder[0].decorView) {
-                        holder[0].close();
+                        // WindowManagerGlobal may call removeView before or
+                        // during ActivityThread's destroy cleanup. Release the
+                        // embedded surface now, but keep this routed manager
+                        // installed until AppInstrumentation posts close() after
+                        // ActivityThread has finished its own DecorView removal.
+                        holder[0].releaseSurfaceResources();
                         return null;
                     }
                     if (args != null && args.length > 0 && args[0] instanceof View
@@ -301,6 +307,22 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
         };
     }
 
+    /** Release the SurfaceControlViewHost once without restoring Activity fields. */
+    private void releaseSurfaceResources() {
+        if (resourcesReleased) return;
+        resourcesReleased = true;
+        try { listenerBinder.unlinkToDeath(deathRecipient, 0); } catch (Throwable ignored) { }
+        try { viewHost.release(); } catch (Throwable t) {
+            Log.w(TAG, "SurfaceControlViewHost release failed", t);
+        }
+        try {
+            listener.onGuestWindowReleased();
+        } catch (Throwable t) {
+            Log.w(TAG, "Unable to notify host that guest window was released", t);
+        }
+        Log.i(TAG, "Guest Activity window surface resources released");
+    }
+
     @Override
     public void close() {
         if (closed) return;
@@ -314,15 +336,7 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
         } catch (Throwable t) {
             Log.w(TAG, "Unable to restore Activity WindowManager", t);
         }
-        try { listenerBinder.unlinkToDeath(deathRecipient, 0); } catch (Throwable ignored) { }
-        try { viewHost.release(); } catch (Throwable t) {
-            Log.w(TAG, "SurfaceControlViewHost release failed", t);
-        }
-        try {
-            listener.onGuestWindowReleased();
-        } catch (Throwable t) {
-            Log.w(TAG, "Unable to notify host that guest window was released", t);
-        }
-        Log.i(TAG, "Guest Activity window session released");
+        releaseSurfaceResources();
+        Log.i(TAG, "Guest Activity window session closed after framework teardown");
     }
 }
