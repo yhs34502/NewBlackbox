@@ -23,6 +23,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
     private lateinit var launchButton: Button
     private var hostReady = false
     private var surfaceListener: IGuestSurfacePackageListener? = null
+    @Volatile private var launchRequestInFlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,7 +109,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
                 && hostSurface.height > 0
                 && hostSurface.hostToken != null
                 && hostSurface.display != null
-        launchButton.isEnabled = hostReady
+        launchButton.isEnabled = hostReady && !launchRequestInFlight
         status.text = if (hostReady) {
             "PASS: host token/display/bounds ready. Clone Guest Activity Probe into BlackBox user 0 first."
         } else {
@@ -143,19 +144,33 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
             putInt(GuestActivityWindowBridge.EXTRA_HOST_HEIGHT, hostSurface.height)
         }
         guestIntent.putExtras(hostExtras)
-        status.text = "Launching cloned Guest Activity through BlackBox ActivityManager..."
-        try {
-            // Bypass BlackBoxCore.startActivity(): when enableLauncherActivity is true,
-            // that method opens LauncherActivity instead of dispatching this explicit
-            // component. The host probe already selected the cloned component, so send
-            // it straight to the virtual ActivityManager for user 0.
-            Log.i(TAG, "Dispatching explicit guest component: ${guestIntent.component}")
-            BlackBoxCore.getBActivityManager().startActivity(guestIntent, 0)
-            Log.i(TAG, "Guest Activity start request submitted to virtual ActivityManager")
-        } catch (error: Throwable) {
-            status.text = "FAIL: " + error.javaClass.simpleName + ": " + error.message
-            Log.e(TAG, "Unable to launch Guest Activity Probe", error)
-        }
+        launchRequestInFlight = true
+        launchButton.isEnabled = false
+        status.text = "Dispatching Guest Activity request... Host screen will remain responsive."
+        // startActivity() is a synchronous Binder call in this BlackBox build.
+        // Never run it on the Host Activity UI thread: process startup or guest
+        // lifecycle work can otherwise freeze the entire test screen.
+        Thread({
+            try {
+                Log.i(TAG, "Dispatching explicit guest component: ${guestIntent.component}")
+                BlackBoxCore.getBActivityManager().startActivity(guestIntent, 0)
+                Log.i(TAG, "Guest Activity start request returned from virtual ActivityManager")
+                runOnUiThread {
+                    if (!isFinishing) {
+                        status.text = "Request accepted by ActivityManager. Waiting for Guest window SurfacePackage..."
+                    }
+                }
+            } catch (error: Throwable) {
+                Log.e(TAG, "Unable to launch Guest Activity Probe", error)
+                runOnUiThread {
+                    if (!isFinishing) {
+                        launchRequestInFlight = false
+                        launchButton.isEnabled = hostReady
+                        status.text = "FAIL: " + error.javaClass.simpleName + ": " + error.message
+                    }
+                }
+            }
+        }, "GuestActivityLaunch").start()
     }
 
     override fun onDestroy() {
