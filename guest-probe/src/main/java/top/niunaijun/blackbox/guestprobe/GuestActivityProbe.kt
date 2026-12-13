@@ -38,10 +38,12 @@ class GuestActivityProbe : Activity() {
             gravity = Gravity.CENTER
         }
         val input = EditText(this).apply {
-            isFocusableInTouchMode = true\n            hint = "Tap here to test IME"
+            isFocusableInTouchMode = true
+            hint = "Tap here to test IME"
             setSingleLine(true)
             setTextColor(Color.BLACK)
-            setHintTextColor(0xFF607D8B.toInt())\n            setOnFocusChangeListener { _, hasFocus -> Log.i(TAG, "Guest EditText focus changed: $hasFocus") }
+            setHintTextColor(0xFF607D8B.toInt())
+            setOnFocusChangeListener { _, hasFocus -> Log.i(TAG, "Guest EditText focus changed: $hasFocus") }
         }
         val touch = Button(this).apply {
             text = "Guest touch test"
@@ -60,7 +62,8 @@ class GuestActivityProbe : Activity() {
         root.addView(input, matchWrap())
         root.addView(touch, matchWrap())
         root.addView(back, matchWrap())
-        setContentView(root)\n        input.requestFocus()
+        setContentView(root)
+        input.requestFocus()
 
         Log.i(TAG, "Guest Activity onCreate: " + javaClass.name)
     }
