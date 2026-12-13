@@ -24,6 +24,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
     private var hostReady = false
     private var surfaceListener: IGuestSurfacePackageListener? = null
     @Volatile private var launchRequestInFlight = false
+    @Volatile private var guestWindowActive = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +74,9 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
                 }
                 hostSurface.post {
                     hostSurface.setChildSurfacePackage(pkg)
+                    launchRequestInFlight = false
+                    guestWindowActive = true
+                    launchButton.isEnabled = false
                     status.text = "PASS: real Guest Activity SurfacePackage attached. Test touch and IME."
                     Log.i(TAG, "Guest Activity SurfacePackage attached to host SurfaceView")
                 }
@@ -81,12 +85,20 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
             override fun onGuestWindowReleased() {
                 hostSurface.post {
                     GuestSurfacePackageCompat.clear(hostSurface)
+                    guestWindowActive = false
+                    launchRequestInFlight = false
+                    updateHostReady()
                     status.text = "Guest window released. Host SurfaceView remains active."
                 }
             }
 
             override fun onGuestWindowError(message: String) {
-                hostSurface.post { status.text = "FAIL: $message" }
+                hostSurface.post {
+                    guestWindowActive = false
+                    launchRequestInFlight = false
+                    updateHostReady()
+                    status.text = "FAIL: $message"
+                }
                 Log.e(TAG, "Guest window error: $message")
             }
         }
@@ -109,7 +121,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
                 && hostSurface.height > 0
                 && hostSurface.hostToken != null
                 && hostSurface.display != null
-        launchButton.isEnabled = hostReady && !launchRequestInFlight
+        launchButton.isEnabled = hostReady && !launchRequestInFlight && !guestWindowActive
         status.text = if (hostReady) {
             "PASS: host token/display/bounds ready. Clone Guest Activity Probe into BlackBox user 0 first."
         } else {
@@ -118,6 +130,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
     }
 
     private fun launchGuestActivity() {
+        if (launchRequestInFlight || guestWindowActive) return
         if (!hostReady) {
             status.text = "FAIL: host SurfaceView is not ready."
             return
