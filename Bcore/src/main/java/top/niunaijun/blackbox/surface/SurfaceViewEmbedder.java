@@ -7,9 +7,6 @@ import android.view.SurfaceControlViewHost;
 import android.view.SurfaceView;
 import android.view.View;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-
 /**
  * Experimental bridge for embedding a View hierarchy into a host SurfaceView.
  *
@@ -31,9 +28,9 @@ public final class SurfaceViewEmbedder implements AutoCloseable {
     /**
      * Embeds {@code content} into an already attached and sized host SurfaceView.
      *
-     * Android 14 exposes the required setView(View, int, int) method as a
-     * non-SDK/test API on some platform builds. Reflection is intentionally
-     * isolated here so the POC can report whether the device permits access.
+     * SurfaceControlViewHost.setView(View, int, int) is a public API from
+     * Android 11 (API 30). Call it directly rather than using reflection or
+     * relying on hidden-API exemptions.
      */
     public static SurfaceViewEmbedder attach(
             Context context,
@@ -65,10 +62,7 @@ public final class SurfaceViewEmbedder implements AutoCloseable {
                 context, display, host.getHostToken());
         boolean attached = false;
         try {
-            Method setView = SurfaceControlViewHost.class.getDeclaredMethod(
-                    "setView", View.class, int.class, int.class);
-            setView.setAccessible(true);
-            setView.invoke(viewHost, content, host.getWidth(), host.getHeight());
+            viewHost.setView(content, host.getWidth(), host.getHeight());
 
             SurfaceControlViewHost.SurfacePackage surfacePackage =
                     viewHost.getSurfacePackage();
@@ -80,12 +74,6 @@ public final class SurfaceViewEmbedder implements AutoCloseable {
             host.setChildSurfacePackage(surfacePackage);
             attached = true;
             return new SurfaceViewEmbedder(host, viewHost);
-        } catch (InvocationTargetException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof Exception) {
-                throw (Exception) cause;
-            }
-            throw new RuntimeException("SurfaceControlViewHost.setView failed", cause);
         } finally {
             if (!attached) {
                 viewHost.release();

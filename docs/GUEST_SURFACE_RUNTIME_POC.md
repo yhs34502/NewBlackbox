@@ -1,6 +1,6 @@
 # Guest Surface Runtime POC
 
-Status: isolated investigation branch; the WWM-backed Stage-2 path is disabled after repeat SurfaceFlinger crashes. The probe now uses the host-token SurfaceControlViewHost constructor; rebuild and controlled device validation are pending.
+Status: isolated implementation branch; the WWM-backed Stage-2 path remains disabled after repeat SurfaceFlinger crashes. The synthetic View probe now uses the public SurfaceControlViewHost.setView(View, int, int) API directly with the host-token constructor. Rebuild and controlled device validation are pending. Guest Activity embedding is still NOT implemented.
 
 Base revision: `89b59836c66f173756a4ae258cf379a957649820`
 
@@ -36,7 +36,7 @@ It attempts to:
 
 Important limits:
 - This helper embeds an ordinary supplied `View`; it does **not** embed a Guest Activity.
-- The `setView(View, int, int)` entry point is accessed reflectively because it is not part of the normal public SDK surface in the targeted SDK. Android 14 hidden-API enforcement may reject it.
+- `setView(View, int, int)` is a public API from API 30 and this branch now calls it directly. The previous reflection-based access was unnecessary and has been removed. This removes one hidden-API uncertainty but does not solve Guest Activity window ownership.
 - A dedicated manual probe Activity is registered under action
   `top.niunaijun.blackbox.action.SURFACE_EMBED_PROBE`; it hosts a SurfaceView and
   attempts to embed a TextView/Button hierarchy. This Activity itself is a normal
@@ -181,3 +181,30 @@ The next gate is a build followed by one controlled launch of the updated
 host-token probe. Require a visible synthetic View and a successful touch test;
 a PASS log without visible rendering and input is insufficient. Guest Activity
 attachment remains a separate, unproven gate.
+
+
+## Follow-up implementation branch — public Surface API cleanup
+
+Branch: `feature/mereview-guest-activity-window-runtime`
+
+Base: `experiment/guest-surface-runtime-poc` at `7a15a9cfd4f636912ddd593065fb59d49e677043`
+
+Changes:
+- `SurfaceViewEmbedder` now calls `SurfaceControlViewHost.setView(View, int, int)` directly.
+- `WindowlessHostProbeActivity` now calls the same public API directly.
+- Removed reflection and `InvocationTargetException` handling from these two paths.
+- No WWM-backed parent path was reintroduced.
+- No Guest Activity/Window embedding is claimed by this change.
+
+Reason:
+The Android SDK reference documents the three-argument `setView` method as public from API 30. This repository compiles against SDK 35, so reflective invocation was avoidable. The change narrows the probe's failure surface and makes the next device result more meaningful.
+
+Next proof gates (still required):
+1. Build the branch.
+2. Run the safe synthetic View probe once on the SM-A528B and verify visible rendering plus touch interaction.
+3. Inspect Android 14 Activity attach/window APIs from the device probe output.
+4. Implement a real guest Activity window session only after the exact attach path is understood.
+5. Demonstrate the actual guest Activity decor inside the Mereview-owned SurfaceView with no phone-visible top-level guest Activity.
+6. Verify multiple Activities, dialogs, IME, Back, lifecycle, resize, and cleanup.
+
+Do not merge this branch into Mereview production until the actual Guest Activity containment gate passes.
