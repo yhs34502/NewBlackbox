@@ -79,6 +79,22 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
     public static void clearHostSession() {
         sHostSessionExtras = null;
     }
+
+    /** Report setup failures to the host screen instead of leaving it waiting silently. */
+    public static void notifyHostError(Intent intent, Throwable error) {
+        if (intent == null || intent.getExtras() == null) return;
+        IBinder binder = intent.getExtras().getBinder(EXTRA_SURFACE_LISTENER);
+        IGuestSurfacePackageListener callback =
+                IGuestSurfacePackageListener.Stub.asInterface(binder);
+        if (callback == null) return;
+        String message = error == null ? "Unknown guest window setup error"
+                : error.getClass().getSimpleName() + ": " + error.getMessage();
+        try {
+            callback.onGuestWindowError(message);
+        } catch (Throwable callbackError) {
+            Log.e(TAG, "Unable to report guest window setup error to host", callbackError);
+        }
+    }
     private final Activity activity;
     private final SurfaceControlViewHost viewHost;
     private final IGuestSurfacePackageListener listener;
@@ -158,9 +174,12 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
         // the Activity directly causes ClassCastException on Android 14.
         // A dedicated WindowContext owns a framework WindowManagerImpl while
         // preserving the guest package/resources for the embedded View hierarchy.
+        Log.i(TAG, "Guest window setup: display=" + displayId + " bounds=" + width + "x" + height);
         Context surfaceHostContext = createSurfaceHostContext(activity);
+        Log.i(TAG, "Creating SurfaceControlViewHost with host token");
         SurfaceControlViewHost viewHost =
                 new SurfaceControlViewHost(surfaceHostContext, display, hostToken);
+        Log.i(TAG, "SurfaceControlViewHost created successfully");
         WindowManager originalActivityWm = activity.getWindowManager();
         WindowManager originalWindowWm = activity.getWindow().getWindowManager();
         final GuestActivityWindowBridge[] holder = new GuestActivityWindowBridge[1];
@@ -180,13 +199,24 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
                         WindowManager.LayoutParams params = (WindowManager.LayoutParams) args[1];
                         int w = params.width > 0 ? params.width : width;
                         int h = params.height > 0 ? params.height : height;
-                        viewHost.setView(view, w, h);
+                        Log.i(TAG, "Guest DecorView addView intercepted; calling SurfaceControlViewHost.setView " + w + "x" + h);
+                        try {
+                            viewHost.setView(view, w, h);
+                        } catch (Throwable setViewError) {
+                            Log.e(TAG, "SurfaceControlViewHost.setView failed", setViewError);
+                            try { listener.onGuestWindowError("setView failed: "
+                                    + setViewError.getClass().getSimpleName() + ": "
+                                    + setViewError.getMessage()); } catch (Throwable ignored) { }
+                            throw setViewError;
+                        }
+                        Log.i(TAG, "SurfaceControlViewHost.setView returned successfully");
                         holder[0].decorView = view;
                         try {
                             Bundle payload = new Bundle();
                             payload.putParcelable("surface_package", viewHost.getSurfacePackage());
+                            Log.i(TAG, "Delivering SurfacePackage to host callback");
                             listener.onSurfacePackageReady(payload);
-                            Log.i(TAG, "Guest DecorView attached to SurfaceControlViewHost");
+                            Log.i(TAG, "Guest SurfacePackage callback submitted");
                         } catch (Throwable callbackError) {
                             Log.e(TAG, "Unable to deliver guest SurfacePackage", callbackError);
                             viewHost.release();
@@ -240,7 +270,7 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
             Reflector.on(Activity.class).bind(activity).field("mWindowManager").set(routed);
             Reflector.on(activity.getWindow().getClass())
                     .bind(activity.getWindow()).field("mWindowManager").set(routed);
-            Log.i(TAG, "Guest Activity WindowManager routed to SurfaceControlViewHost");
+            Log.i(TAG, "Guest Activity WindowManager routed before guest onCreate");
             return bridge;
         } catch (Throwable t) {
             try { listenerBinder.unlinkToDeath(deathRecipient, 0); } catch (Throwable ignored) { }
