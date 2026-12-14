@@ -6,6 +6,7 @@ on:
       - feature/mereview-guest-activity-window-runtime
   pull_request:
     branches:
+      - feature/mereview-guest-activity-window-runtime
       - experiment/guest-surface-runtime-poc
   workflow_dispatch:
 
