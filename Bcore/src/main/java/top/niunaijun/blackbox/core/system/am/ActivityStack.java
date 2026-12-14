@@ -35,6 +35,7 @@ import top.niunaijun.blackbox.core.system.ProcessRecord;
 import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
 import top.niunaijun.blackbox.core.system.pm.PackageManagerCompat;
 import top.niunaijun.blackbox.proxy.ProxyActivity;
+import top.niunaijun.blackbox.surface.GuestActivityWindowBridge;
 import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.proxy.record.ProxyActivityRecord;
 import top.niunaijun.blackbox.utils.ComponentUtils;
@@ -281,9 +282,23 @@ public class ActivityStack {
         ActivityRecord record = newActivityRecord(intent, activityInfo, resultTo, userId);
         Intent shadow = startActivityProcess(userId, intent, activityInfo, record);
 
-        shadow.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
-        shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean embeddedGuestLaunch = intent.hasExtra(
+                GuestActivityWindowBridge.EXTRA_HOST_TOKEN)
+                && intent.hasExtra(GuestActivityWindowBridge.EXTRA_SURFACE_LISTENER);
+
+        if (embeddedGuestLaunch) {
+            // An embedded Guest Activity must share the caller's host task.
+            // MULTIPLE_TASK + NEW_DOCUMENT force a separate document task,
+            // which backgrounds/tears down the SurfaceView host while the
+            // guest window is being attached. NEW_TASK is still required
+            // because this launch originates from BlackBox's service Context.
+            shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Log.i(TAG, "Launching embedded Guest Activity without MULTIPLE_TASK/NEW_DOCUMENT");
+        } else {
+            shadow.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+            shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
+            shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
         shadow.addFlags(launchMode);
 
         BlackBoxCore.getContext().startActivity(shadow);

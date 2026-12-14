@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - feature/mereview-guest-activity-window-runtime
+      - debug/guest-activity-lifecycle-ime
   pull_request:
     branches:
+      - feature/mereview-guest-activity-window-runtime
       - experiment/guest-surface-runtime-poc
   workflow_dispatch:
 

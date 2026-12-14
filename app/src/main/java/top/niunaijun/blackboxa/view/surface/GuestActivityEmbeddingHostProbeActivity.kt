@@ -59,6 +59,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
 
         surfaceListener = object : IGuestSurfacePackageListener.Stub() {
             override fun onSurfacePackageReady(payload: Bundle) {
+                Log.i(TAG, "CALLBACK onSurfacePackageReady; launchInFlight=$launchRequestInFlight guestActive=$guestWindowActive")
                 val pkg = if (Build.VERSION.SDK_INT >= 33) {
                     payload.getParcelable(
                         "surface_package",
@@ -83,6 +84,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
             }
 
             override fun onGuestWindowReleased() {
+                Log.w(TAG, "CALLBACK onGuestWindowReleased; launchInFlight=$launchRequestInFlight guestActive=$guestWindowActive")
                 hostSurface.post {
                     GuestSurfacePackageCompat.clear(hostSurface)
                     guestWindowActive = false
@@ -93,6 +95,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
             }
 
             override fun onGuestWindowError(message: String) {
+                Log.e(TAG, "CALLBACK onGuestWindowError: $message")
                 hostSurface.post {
                     guestWindowActive = false
                     launchRequestInFlight = false
@@ -110,6 +113,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
         updateHostReady()
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
+        Log.w(TAG, "HOST SurfaceView surfaceDestroyed; guestActive=$guestWindowActive launchInFlight=$launchRequestInFlight")
         hostReady = false
         launchButton.isEnabled = false
         status.text = "Host SurfaceView destroyed."
@@ -130,6 +134,7 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
     }
 
     private fun launchGuestActivity() {
+        Log.i(TAG, "HOST launch tapped; hostReady=$hostReady launchInFlight=$launchRequestInFlight guestActive=$guestWindowActive")
         if (launchRequestInFlight || guestWindowActive) return
         if (!hostReady) {
             status.text = "FAIL: host SurfaceView is not ready."
@@ -186,7 +191,18 @@ class GuestActivityEmbeddingHostProbeActivity : Activity(), SurfaceHolder.Callba
         }, "GuestActivityLaunch").start()
     }
 
+    override fun onPause() {
+        Log.w(TAG, "HOST onPause; finishing=$isFinishing guestActive=$guestWindowActive launchInFlight=$launchRequestInFlight")
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Log.i(TAG, "HOST onResume; finishing=$isFinishing guestActive=$guestWindowActive launchInFlight=$launchRequestInFlight")
+    }
+
     override fun onDestroy() {
+        Log.e(TAG, "HOST onDestroy; finishing=$isFinishing changingConfig=$isChangingConfigurations guestActive=$guestWindowActive")
         try {
             GuestSurfacePackageCompat.clear(hostSurface)
         } catch (_: Throwable) {

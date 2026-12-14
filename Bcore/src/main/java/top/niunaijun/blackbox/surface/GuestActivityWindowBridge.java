@@ -236,6 +236,10 @@ public final class GuestActivityWindowBridge implements AutoCloseable {
                     if (("removeView".equals(name) || "removeViewImmediate".equals(name))
                             && args != null && args.length >= 1
                             && args[0] == holder[0].decorView) {
+                        Log.w(TAG, "Guest DecorView removal intercepted: " + name
+                                + "; activityFinishing=" + activity.isFinishing()
+                                + "; activityDestroyed=" + activity.isDestroyed(),
+                                new Throwable("Guest DecorView removal call site"));
                         // WindowManagerGlobal may call removeView before or
                         // during ActivityThread's destroy cleanup. Release the
                         // embedded surface now, but keep this routed manager
