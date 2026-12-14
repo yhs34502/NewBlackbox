@@ -24,17 +24,22 @@ public class ProxyActivity extends Activity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Log.d(TAG, "onCreate");
-        finish();
 
         HookManager.get().checkEnv(HCallbackProxy.class);
-
 
         ProxyActivityRecord record = ProxyActivityRecord.create(getIntent());
         if (record.mTarget != null) {
             record.mTarget.setExtrasClassLoader(BlackBoxCore.getApplication().getClassLoader());
+            // Do not finish a root ProxyActivity before its replacement Activity
+            // has been launched. Finishing the only Activity in a NEW_TASK /
+            // MULTIPLE_TASK task first can tear down that task and its window
+            // host while the guest launch is still being dispatched.
             startActivity(record.mTarget);
+            finish();
             return;
         }
+
+        finish();
     }
 
     public static class P0 extends ProxyActivity {
