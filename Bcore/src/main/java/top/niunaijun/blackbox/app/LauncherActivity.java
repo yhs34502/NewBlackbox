@@ -56,6 +56,15 @@ public class LauncherActivity extends Activity {
             
             Intent launchIntent = intent.getParcelableExtra(KEY_INTENT);
             String packageName = intent.getStringExtra(KEY_PKG);
+            // Explicit component intents often have getPackage() == null.
+            // Resolve the package from the component so LauncherActivity does
+            // not finish early before dispatching cloned explicit Activities.
+            if (packageName == null && launchIntent.getComponent() != null) {
+                packageName = launchIntent.getComponent().getPackageName();
+            }
+            if (packageName == null) {
+                packageName = launchIntent.getPackage();
+            }
             int userId = intent.getIntExtra(KEY_USER_ID, 0);
 
             if (launchIntent == null || packageName == null) {
