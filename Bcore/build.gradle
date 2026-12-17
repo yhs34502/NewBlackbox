@@ -70,11 +70,15 @@ android {
 }
 
 
+// Resolve the generated AIDL directory during configuration, not from the
+// task execution closure. This keeps the task compatible with Gradle configuration cache.
+def aidlGeneratedOutputDir = layout.buildDirectory.dir("generated/aidl_source_output_dir").get().asFile
+
 // Strip the AIDL-generated "Using: ..." comment line which contains backslash sequences
 // that Java's compiler mis-parses as Unicode escapes on Windows paths.
 tasks.matching { it.name.startsWith('compileReleaseJavaWithJavac') || it.name.startsWith('compileDebugJavaWithJavac') }.all {
     doFirst {
-        def aidlOut = file("$buildDir/generated/aidl_source_output_dir")
+        def aidlOut = aidlGeneratedOutputDir
         if (aidlOut.exists()) {
             aidlOut.eachFileRecurse { f ->
                 if (f.name.endsWith('.java')) {
