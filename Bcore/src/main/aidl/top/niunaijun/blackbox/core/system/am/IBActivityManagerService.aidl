@@ -22,7 +22,7 @@ interface IBActivityManagerService {
     void restartProcess(String packageName, String processName, int userId);
 
     void startActivity(in Intent intent, int userId);
-    void startActivityWithOptions(in Intent intent, int userId, in Bundle options);
+    boolean startActivityWithOptions(in Intent intent, int userId, in Bundle options);
     int startActivityAms(int userId, in Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, in Bundle options);
     int startActivities(int userId, in Intent[] intent, in String[] resolvedType, IBinder resultTo, in Bundle options);
 
