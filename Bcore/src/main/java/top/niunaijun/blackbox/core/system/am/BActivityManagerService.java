@@ -341,6 +341,14 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
     }
 
     @Override
+    public void startActivityWithOptions(Intent intent, int userId, Bundle options) {
+        UserSpace userSpace = getOrCreateSpaceLocked(userId);
+        synchronized (userSpace.mStack) {
+            userSpace.mStack.startActivityLocked(userId, intent, null, null, null, -1, -1, options);
+        }
+    }
+
+    @Override
     public int startActivityAms(int userId, Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, Bundle options) throws RemoteException {
         UserSpace space = getOrCreateSpaceLocked(userId);
         synchronized (space.mStack) {
