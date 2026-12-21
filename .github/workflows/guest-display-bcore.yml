@@ -1,0 +1,40 @@
+name: Build Guest Display Bcore
+
+on:
+  push:
+    branches:
+      - feature/guest-display-launch-options
+  workflow_dispatch:
+
+jobs:
+  build-bcore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Build Bcore AAR
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :Bcore:assembleDebug --no-configuration-cache
+
+      - name: Upload Bcore AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bcore-guest-display-debug
+          path: Bcore/build/outputs/aar/*debug.aar
+          if-no-files-found: error
+          retention-days: 14
