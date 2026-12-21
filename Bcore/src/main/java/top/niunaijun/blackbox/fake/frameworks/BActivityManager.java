@@ -126,6 +126,21 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
         Slog.e(TAG, "Failed to start activity after " + maxRetries + " retries");
     }
 
+    public void startActivityWithOptions(Intent intent, int userId, Bundle options) {
+        try {
+            IBActivityManagerService service = getService();
+            if (service != null) {
+                service.startActivityWithOptions(intent, userId, options);
+                return;
+            }
+        } catch (RemoteException e) {
+            Slog.e(TAG, "RemoteException in startActivityWithOptions", e);
+        } catch (Exception e) {
+            Slog.e(TAG, "Unexpected error in startActivityWithOptions", e);
+        }
+        Slog.e(TAG, "Failed to start activity with options");
+    }
+
     public int startActivityAms(int userId, Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, Bundle options) {
         int retryCount = 0;
         final int maxRetries = 3;
