@@ -1119,9 +1119,9 @@ public class BlackBoxCore extends ClientConfiguration {
         try {
             android.app.ActivityOptions options = android.app.ActivityOptions.makeBasic();
             options.setLaunchDisplayId(displayId);
-            getBActivityManager().startActivityWithOptions(launchIntent, userId, options.toBundle());
-            Slog.i(TAG, "Queued virtual app launch package=" + packageName + " displayId=" + displayId);
-            return true;
+            boolean queued = getBActivityManager().startActivityWithOptions(launchIntent, userId, options.toBundle());
+            Slog.i(TAG, "Virtual app launch request package=" + packageName + " displayId=" + displayId + " queued=" + queued);
+            return queued;
         } catch (Throwable error) {
             Slog.e(TAG, "Unable to launch virtual app on display " + displayId, error);
             return false;
