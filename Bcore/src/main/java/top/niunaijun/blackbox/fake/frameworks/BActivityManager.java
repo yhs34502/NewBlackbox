@@ -126,12 +126,11 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
         Slog.e(TAG, "Failed to start activity after " + maxRetries + " retries");
     }
 
-    public void startActivityWithOptions(Intent intent, int userId, Bundle options) {
+    public boolean startActivityWithOptions(Intent intent, int userId, Bundle options) {
         try {
             IBActivityManagerService service = getService();
             if (service != null) {
-                service.startActivityWithOptions(intent, userId, options);
-                return;
+                return service.startActivityWithOptions(intent, userId, options);
             }
         } catch (RemoteException e) {
             Slog.e(TAG, "RemoteException in startActivityWithOptions", e);
@@ -139,6 +138,7 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
             Slog.e(TAG, "Unexpected error in startActivityWithOptions", e);
         }
         Slog.e(TAG, "Failed to start activity with options");
+        return false;
     }
 
     public int startActivityAms(int userId, Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, Bundle options) {
