@@ -341,11 +341,12 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
     }
 
     @Override
-    public void startActivityWithOptions(Intent intent, int userId, Bundle options) {
+    public boolean startActivityWithOptions(Intent intent, int userId, Bundle options) {
         UserSpace userSpace = getOrCreateSpaceLocked(userId);
         synchronized (userSpace.mStack) {
             userSpace.mStack.startActivityLocked(userId, intent, null, null, null, -1, -1, options);
         }
+        return true;
     }
 
     @Override
