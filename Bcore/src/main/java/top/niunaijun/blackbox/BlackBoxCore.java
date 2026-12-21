@@ -1095,6 +1095,39 @@ public class BlackBoxCore extends ClientConfiguration {
         return StoragePermissionHelper.REQUEST_CODE_MANAGE_STORAGE;
     }
 
+    /**
+     * Launches a virtual app on a host-owned display. The display must already exist
+     * and be accessible to the host process. This method does not create or own a display.
+     *
+     * @param packageName installed virtual package
+     * @param userId BlackBox virtual user
+     * @param displayId Android display id supplied by the host
+     * @return false when the package has no launch activity or launch request could not be queued
+     */
+    public boolean launchApkOnDisplay(String packageName, int userId, int displayId) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || displayId < 0) {
+            return false;
+        }
+        onBeforeMainLaunchApk(packageName, userId);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess()) {
+            Slog.w(TAG, "Launching on display without all files access: " + packageName);
+        }
+        Intent launchIntent = getBPackageManager().getLaunchIntentForPackage(packageName, userId);
+        if (launchIntent == null) {
+            return false;
+        }
+        try {
+            android.app.ActivityOptions options = android.app.ActivityOptions.makeBasic();
+            options.setLaunchDisplayId(displayId);
+            getBActivityManager().startActivityWithOptions(launchIntent, userId, options.toBundle());
+            Slog.i(TAG, "Queued virtual app launch package=" + packageName + " displayId=" + displayId);
+            return true;
+        } catch (Throwable error) {
+            Slog.e(TAG, "Unable to launch virtual app on display " + displayId, error);
+            return false;
+        }
+    }
+
     public boolean launchApk(String packageName, int userId) {
         onBeforeMainLaunchApk(packageName, userId);
         
