@@ -1,6 +1,8 @@
 package top.niunaijun.blackbox.proxy;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
+import android.view.Display;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
@@ -24,15 +26,28 @@ public class ProxyActivity extends Activity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Log.d(TAG, "onCreate");
+
+        // BlackBox first launches this host-side proxy on the requested display.
+        // The guest target is a second Activity launch, so the original
+        // ActivityOptions are not inherited automatically. Capture the proxy's
+        // actual display before finishing it and explicitly forward that display
+        // to the guest Activity.
+        Display launchDisplay = getDisplay();
+        int launchDisplayId = launchDisplay != null
+                ? launchDisplay.getDisplayId()
+                : Display.DEFAULT_DISPLAY;
         finish();
 
         HookManager.get().checkEnv(HCallbackProxy.class);
 
-
         ProxyActivityRecord record = ProxyActivityRecord.create(getIntent());
         if (record.mTarget != null) {
             record.mTarget.setExtrasClassLoader(BlackBoxCore.getApplication().getClassLoader());
-            startActivity(record.mTarget);
+            ActivityOptions options = ActivityOptions.makeBasic();
+            options.setLaunchDisplayId(launchDisplayId);
+            Log.i(TAG, "Forwarding guest Activity to displayId=" + launchDisplayId
+                    + " component=" + record.mTarget.getComponent());
+            startActivity(record.mTarget, options.toBundle());
             return;
         }
     }
